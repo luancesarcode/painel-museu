@@ -10,7 +10,7 @@ const grid = (xs1, xs2, y1, y2, w = 297, h = 297 + 40) => [
 const colsA = [127, 473, 820, 1166, 1512]
 
 export const themes = {
-  historia: { name: 'História da Radioatividade', label: 'HISTÓRIA DA RADIOATIVIDADE', bg: 'deck/historia.webp', icon: 'deck/ico-rad.webp', tone: 'gold' },
+  historia: { name: 'História da Radioatividade', label: 'HISTÓRIA DA RADIOATIVIDADE', bg: 'deck/bg-ouro.webp', icon: 'deck/ico-rad.webp', tone: 'gold' },
   curiosidades: { name: 'Curiosidades Históricas', label: 'CURIOSIDADES HISTÓRICAS', bg: 'deck/bg-verde.webp', icon: 'deck/ico-pergaminho.webp', tone: 'green' },
   aplicacoes: { name: 'Aplicações Modernas da Radiação', label: 'APLICAÇÕES MODERNAS DA RADIAÇÃO', bg: 'deck/bg-azul.webp', icon: 'deck/ico-atomo.webp', tone: 'blue' },
 }
@@ -54,7 +54,7 @@ pages.historia = {
   theme: 'historia', bg: 'deck/historia.webp', custom: true,
   strip: Array.from({ length: Math.ceil(timeline.length / HISTORY_PER_PAGE) }, (_, i) =>
     timeline.slice(i * HISTORY_PER_PAGE, (i + 1) * HISTORY_PER_PAGE).map(event => event.id)),
-  // O fundo foi limpo (sem os quadros pretos); as miniaturas são desenhadas em HTML, todas do mesmo tamanho.
+  // As miniaturas são desenhadas em HTML sobre o fundo dourado.
   tiles: [
     ...[138, 482, 826, 1171, 1515].map(x => ({ x, y: 178, w: 297, h: 297 })),
     ...[145, 489, 834, 1178, 1522].map(x => ({ x, y: 585, w: 297, h: 297 })),

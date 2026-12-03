@@ -149,7 +149,7 @@ function buildDetail(id) {
     const photos = item.images ?? [item.image]
     const size = item.description.length > 900 ? 'xs' : item.description.length > 700 ? 's' : item.description.length > 450 ? 'm' : 'l'
     const titleSize = item.title.length > 45 ? 'long' : item.title.length > 28 ? 'mid' : ''
-    html = `${theme.tone === 'gold' ? '' : `<img class="bg" src="${theme.bg}" alt="">`}
+    html = `<img class="bg" src="${theme.bg}" alt="">
       <div class="head"><img src="${theme.icon}" alt=""><span>${theme.label}</span></div>
       <h1 class="title ${titleSize}">${esc(item.title)}</h1>
       ${item.period ? `<p class="period ${item.hazard ? 'hazard' : ''}">${item.hazard ? '☢ ' : ''}${esc(item.period)}</p>` : ''}
