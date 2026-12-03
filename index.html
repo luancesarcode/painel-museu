@@ -12,7 +12,11 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <div id="stage" aria-live="polite"></div>
+  <div id="stage" aria-live="polite">
+    <div class="stage-viewport" role="region" aria-label="Área de exibição">
+      <div class="stage-frame"><div class="stage-content"></div></div>
+    </div>
+  </div>
   <noscript>Ative o JavaScript para navegar pela exposição.</noscript>
 </body>
 </html>

@@ -3,24 +3,30 @@ import { themes, pages, slideDetails, captions } from './layout.js'
 
 const W = 1920
 const H = 1080
-const IDLE_MS = 150_000
+const SCALE_DEFAULT = 100
+const SCALE_MIN = 80
+const SCALE_MAX = 125
+const SCALE_STEP = 5
 
 const stage = document.querySelector('#stage')
+const viewport = stage.querySelector('.stage-viewport')
+const content = stage.querySelector('.stage-content')
 const byId = Object.fromEntries(exhibits.map(item => [item.id, item]))
 const screens = {}
 let current = null
 let originPage = 'cur1'
-let idleTimer
 
 const preferences = {
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-  idleReturn: true,
+  scale: SCALE_DEFAULT,
 }
 const preferencesKey = 'painel-museu-preferences'
 try {
   const saved = JSON.parse(localStorage.getItem(preferencesKey))
-  for (const key of Object.keys(preferences)) {
-    if (typeof saved?.[key] === 'boolean') preferences[key] = saved[key]
+  if (typeof saved?.motion === 'boolean') preferences.motion = saved.motion
+  const savedScale = saved?.scale
+  if (Number.isInteger(savedScale) && savedScale >= SCALE_MIN && savedScale <= SCALE_MAX && savedScale % SCALE_STEP === 0) {
+    preferences.scale = savedScale
   }
 } catch {
   // O painel também funciona em janelas que bloqueiam o armazenamento local.
@@ -39,7 +45,7 @@ function screen(id, className, html) {
   el.className = `screen ${className}`
   el.dataset.screen = id
   el.innerHTML = html
-  stage.append(el)
+  content.append(el)
   screens[id] = el
   return el
 }
@@ -111,6 +117,7 @@ function initStrip(el, total) {
   strip.addEventListener('scroll', () => { if (screens[current] === el) syncDock() }, { passive: true })
   let wheelLock = 0
   strip.addEventListener('wheel', event => {
+    if (preferences.scale > SCALE_DEFAULT && Math.abs(event.deltaY) > Math.abs(event.deltaX)) return
     event.preventDefault()
     const now = Date.now()
     if (now < wheelLock) return
@@ -222,17 +229,60 @@ options.innerHTML = `
     <button type="button" class="option-row option-fullscreen"></button>
     <label class="option-row">
       <span>Animações de navegação</span>
-      <input class="option-switch" type="checkbox" role="switch" data-preference="motion">
+      <input class="option-switch" type="checkbox" role="switch">
     </label>
-    <label class="option-row">
-      <span>Retorno automático ao menu<small>Após 2 min e 30 s sem interação</small></span>
-      <input class="option-switch" type="checkbox" role="switch" data-preference="idleReturn">
-    </label>
+    <div class="option-row option-scale" role="group" aria-labelledby="scale-label">
+      <span id="scale-label">Escala do painel</span>
+      <div class="scale-controls">
+        <button type="button" class="scale-step" data-scale-step="-1" aria-label="Diminuir escala">−</button>
+        <button type="button" class="scale-reset" title="Restaurar para ${SCALE_DEFAULT}%"></button>
+        <button type="button" class="scale-step" data-scale-step="1" aria-label="Aumentar escala">+</button>
+      </div>
+    </div>
+    <p class="scale-hint">Role ou arraste pelas bordas para ver toda a tela.</p>
   </section>`
 const optionsTrigger = options.querySelector('.options-trigger')
 const optionsPanel = options.querySelector('.options-panel')
 const fsButton = options.querySelector('.option-fullscreen')
+const motionSwitch = options.querySelector('.option-switch')
+const scaleReset = options.querySelector('.scale-reset')
+const scaleDown = options.querySelector('[data-scale-step="-1"]')
+const scaleUp = options.querySelector('[data-scale-step="1"]')
 fsButton.hidden = !enterFullscreen
+
+function savePreferences() {
+  try {
+    localStorage.setItem(preferencesKey, JSON.stringify(preferences))
+  } catch {
+    // As preferências valem até recarregar a página quando o armazenamento está bloqueado.
+  }
+}
+
+function setScale(value) {
+  const scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, value))
+  const overflowX = viewport.scrollWidth - viewport.clientWidth
+  const overflowY = viewport.scrollHeight - viewport.clientHeight
+  const x = overflowX > 0 ? viewport.scrollLeft / overflowX : .5
+  const y = overflowY > 0 ? viewport.scrollTop / overflowY : 0
+
+  preferences.scale = scale
+  stage.style.setProperty('--panel-scale', scale / SCALE_DEFAULT)
+  stage.dataset.zoomed = scale > SCALE_DEFAULT
+  viewport.tabIndex = scale > SCALE_DEFAULT ? 0 : -1
+  viewport.scrollTo({
+    left: x * (viewport.scrollWidth - viewport.clientWidth),
+    top: y * (viewport.scrollHeight - viewport.clientHeight),
+  })
+  scaleDown.disabled = scale === SCALE_MIN
+  scaleUp.disabled = scale === SCALE_MAX
+  scaleReset.textContent = `${scale}%`
+  scaleReset.setAttribute('aria-label', `Escala em ${scale}%. Restaurar para ${SCALE_DEFAULT}%`)
+}
+
+function changeScale(scale) {
+  setScale(scale)
+  savePreferences()
+}
 
 function showOptions(open, restoreFocus = false) {
   optionsPanel.hidden = !open
@@ -261,21 +311,17 @@ document.addEventListener('pointerdown', event => {
 })
 document.addEventListener('fullscreenchange', syncFullscreen)
 document.addEventListener('webkitfullscreenchange', syncFullscreen)
-for (const input of optionsPanel.querySelectorAll('[data-preference]')) {
-  const key = input.dataset.preference
-  input.checked = preferences[key]
-  input.addEventListener('change', () => {
-    preferences[key] = input.checked
-    stage.dataset.motion = preferences.motion
-    if (!preferences.motion) finishTransition?.()
-    resetIdle()
-    try {
-      localStorage.setItem(preferencesKey, JSON.stringify(preferences))
-    } catch {
-      // A preferência vale até recarregar a página quando o armazenamento está bloqueado.
-    }
-  })
-}
+motionSwitch.checked = preferences.motion
+motionSwitch.addEventListener('change', () => {
+  preferences.motion = motionSwitch.checked
+  stage.dataset.motion = preferences.motion
+  if (!preferences.motion) finishTransition?.()
+  savePreferences()
+})
+scaleDown.addEventListener('click', () => changeScale(preferences.scale - SCALE_STEP))
+scaleUp.addEventListener('click', () => changeScale(preferences.scale + SCALE_STEP))
+scaleReset.addEventListener('click', () => changeScale(SCALE_DEFAULT))
+setScale(preferences.scale)
 syncFullscreen()
 stage.append(options)
 
@@ -322,6 +368,7 @@ async function go(target) {
   const kind = id === 'menu' ? 'fade-slow' : 'fade'
   current = id
   syncDock()
+  viewport.scrollTo({ left: (viewport.scrollWidth - viewport.clientWidth) / 2, top: 0 })
 
   if (previous) {
     previous.querySelectorAll('video').forEach(video => {
@@ -403,7 +450,7 @@ stage.addEventListener('load', event => {
   }
 }, true)
 
-/* ---------- palco, ociosidade e modo quiosque ---------- */
+/* ---------- palco e modo quiosque ---------- */
 
 // Escala o palco 1920x1080 para caber em qualquer janela ou TV (HD, 4K, vertical, etc.).
 function fit() {
@@ -419,13 +466,6 @@ visualViewport?.addEventListener('resize', fit)
 new ResizeObserver(fit).observe(document.documentElement)
 fit()
 
-function resetIdle() {
-  clearTimeout(idleTimer)
-  if (preferences.idleReturn) idleTimer = setTimeout(() => { if (current !== 'menu') go('menu') }, IDLE_MS)
-}
-for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, resetIdle, { passive: true })
-resetIdle()
-
 addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     if (optionsPanel.hidden) go('menu')
@@ -440,7 +480,7 @@ addEventListener('keydown', event => {
     return
   }
   const pager = screens[current]?.pager
-  if (pager && optionsPanel.hidden && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+  if (pager && optionsPanel.hidden && event.target !== viewport && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
     event.preventDefault()
     pager.step(event.key === 'ArrowRight' ? 1 : -1)
   }
@@ -451,6 +491,7 @@ addEventListener('dragstart', event => event.preventDefault())
 // Duplo toque não deve dar zoom na TV.
 let lastTouch = 0
 addEventListener('touchend', event => {
+  if (event.target.closest?.('.scale-controls')) return
   const now = Date.now()
   if (now - lastTouch < 350) event.preventDefault()
   lastTouch = now
