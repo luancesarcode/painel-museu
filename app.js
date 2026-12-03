@@ -12,6 +12,21 @@ let current = null
 let originPage = 'cur1'
 let idleTimer
 
+const preferences = {
+  motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  idleReturn: true,
+}
+const preferencesKey = 'painel-museu-preferences'
+try {
+  const saved = JSON.parse(localStorage.getItem(preferencesKey))
+  for (const key of Object.keys(preferences)) {
+    if (typeof saved?.[key] === 'boolean') preferences[key] = saved[key]
+  }
+} catch {
+  // O painel também funciona em janelas que bloqueiam o armazenamento local.
+}
+stage.dataset.motion = preferences.motion
+
 const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const pct = (value, total) => `${(value / total) * 100}%`
 
@@ -59,20 +74,13 @@ function buildMenu() {
 function buildPage(id) {
   const page = pages[id]
   const theme = themes[page.theme]
-  let html
-  let total
-  if (page.strip) {
-    total = page.strip.length
-    html = `<img class="bg" src="${page.bg}" alt=""><h1 class="sr">${theme.name}</h1>
-      <div class="strip"><div class="strip-track">${page.strip.map((ids, p) => `<div class="strip-page">${page.tiles.map((rect, i) => tileHtml(rect, byId[ids[i]], p === 0)).join('')}</div>`).join('')}</div></div>`
-  } else {
-    // Folhas de imagem lado a lado, rolando na horizontal.
-    total = page.sheets.length
-    html = `<h1 class="sr">${theme.name}</h1>
-      <div class="strip"><div class="strip-track">${page.sheets.map(sheet => `<div class="strip-page"><img class="bg" src="${sheet.bg}" alt="">${sheet.tiles.map((rect, i) => captionTile(rect, sheet.items[i])).join('')}</div>`).join('')}</div></div>`
-  }
+  const panels = page.strip
+    ? page.strip.map((ids, p) => page.tiles.map((rect, i) => tileHtml(rect, byId[ids[i]], p === 0)).join(''))
+    : page.sheets.map(sheet => `<img class="strip-art" src="${sheet.art}" alt="">${sheet.tiles.map((rect, i) => captionTile(rect, sheet.items[i])).join('')}`)
+  const html = `<img class="bg" src="${page.bg}" alt=""><h1 class="sr">${theme.name}</h1>
+    <div class="strip"><div class="strip-track">${panels.map(panel => `<div class="strip-page">${panel}</div>`).join('')}</div></div>`
   const el = screen(id, `page tone-${theme.tone}`, html)
-  initStrip(el, total)
+  initStrip(el, panels.length)
 }
 
 // Área de toque sobre a miniatura do slide, com a legenda escrita em HTML (grande e legível).
@@ -88,7 +96,7 @@ function tileHtml(rect, item, eager = false) {
     <span>${item.period ? `<b>${esc(item.period)}</b>` : ''}${esc(item.title)}</span></button>`
 }
 
-// Faixa rolável da História: deslizar com o dedo, rodinha do mouse ou setas.
+// Faixa das grades: deslizar com o dedo, rodinha do mouse ou setas.
 function initStrip(el, total) {
   const strip = el.querySelector('.strip')
   const index = () => Math.min(total - 1, Math.max(0, Math.round(strip.scrollLeft / W)))
@@ -96,7 +104,7 @@ function initStrip(el, total) {
   let target = 0
   const goTo = i => {
     target = (i + total) % total
-    strip.scrollTo({ left: target * W, behavior: 'smooth' })
+    strip.scrollTo({ left: target * W, behavior: preferences.motion ? 'smooth' : 'auto' })
   }
   el.pager = { total, index, step: delta => goTo(target + delta) }
   strip.addEventListener('scrollend', () => { target = index() })
@@ -111,10 +119,6 @@ function initStrip(el, total) {
     wheelLock = now + 550
     goTo(target + Math.sign(delta))
   }, { passive: false })
-  el.addEventListener('keydown', event => {
-    if (event.key === 'ArrowRight') goTo(target + 1)
-    if (event.key === 'ArrowLeft') goTo(target - 1)
-  })
 }
 
 /* ---------- fichas ---------- */
@@ -198,7 +202,7 @@ function syncDock() {
   }
 }
 
-/* ---------- botão de tela cheia (canto superior direito, em todas as telas) ---------- */
+/* ---------- opções do painel ---------- */
 
 const fsIcon = {
   expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -207,25 +211,73 @@ const fsIcon = {
 const root = document.documentElement
 const enterFullscreen = root.requestFullscreen ?? root.webkitRequestFullscreen
 const fsElement = () => document.fullscreenElement ?? document.webkitFullscreenElement
-const fsButton = document.createElement('button')
-fsButton.type = 'button'
-fsButton.className = 'fs-btn'
+const options = document.createElement('div')
+options.className = 'options'
+options.innerHTML = `
+  <button type="button" class="options-trigger" aria-label="Opções do painel" aria-expanded="false" aria-controls="panel-options" title="Opções do painel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+  </button>
+  <section id="panel-options" class="options-panel" aria-labelledby="options-title" hidden>
+    <h2 id="options-title">Opções do painel</h2>
+    <button type="button" class="option-row option-fullscreen"></button>
+    <label class="option-row">
+      <span>Animações de navegação</span>
+      <input class="option-switch" type="checkbox" role="switch" data-preference="motion">
+    </label>
+    <label class="option-row">
+      <span>Retorno automático ao menu<small>Após 2 min e 30 s sem interação</small></span>
+      <input class="option-switch" type="checkbox" role="switch" data-preference="idleReturn">
+    </label>
+  </section>`
+const optionsTrigger = options.querySelector('.options-trigger')
+const optionsPanel = options.querySelector('.options-panel')
+const fsButton = options.querySelector('.option-fullscreen')
+fsButton.hidden = !enterFullscreen
+
+function showOptions(open, restoreFocus = false) {
+  optionsPanel.hidden = !open
+  optionsTrigger.setAttribute('aria-expanded', String(open))
+  if (open) optionsPanel.querySelector('button:not([hidden]), input').focus()
+  else if (restoreFocus) optionsTrigger.focus()
+}
+
 function syncFullscreen() {
   const on = Boolean(fsElement())
-  fsButton.innerHTML = on ? fsIcon.compress : fsIcon.expand
-  fsButton.setAttribute('aria-label', on ? 'Sair da tela cheia' : 'Tela cheia')
-  fsButton.title = on ? 'Sair da tela cheia' : 'Tela cheia'
+  fsButton.innerHTML = `${on ? fsIcon.compress : fsIcon.expand}<span>${on ? 'Sair da tela cheia' : 'Tela cheia'}</span>`
 }
 function toggleFullscreen() {
-  if (fsElement()) (document.exitFullscreen ?? document.webkitExitFullscreen).call(document)
-  else enterFullscreen?.call(root, { navigationUI: 'hide' })?.catch?.(() => {})
+  const request = fsElement()
+    ? (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)
+    : enterFullscreen?.call(root, { navigationUI: 'hide' })
+  request?.catch?.(() => {})
 }
-fsButton.addEventListener('click', toggleFullscreen)
+optionsTrigger.addEventListener('click', () => showOptions(optionsPanel.hidden))
+fsButton.addEventListener('click', () => {
+  toggleFullscreen()
+  showOptions(false, true)
+})
+document.addEventListener('pointerdown', event => {
+  if (!optionsPanel.hidden && !options.contains(event.target)) showOptions(false)
+})
 document.addEventListener('fullscreenchange', syncFullscreen)
 document.addEventListener('webkitfullscreenchange', syncFullscreen)
-if (!enterFullscreen) fsButton.hidden = true // ex.: iPhone/iPad não permitem
+for (const input of optionsPanel.querySelectorAll('[data-preference]')) {
+  const key = input.dataset.preference
+  input.checked = preferences[key]
+  input.addEventListener('change', () => {
+    preferences[key] = input.checked
+    stage.dataset.motion = preferences.motion
+    if (!preferences.motion) finishTransition?.()
+    resetIdle()
+    try {
+      localStorage.setItem(preferencesKey, JSON.stringify(preferences))
+    } catch {
+      // A preferência vale até recarregar a página quando o armazenamento está bloqueado.
+    }
+  })
+}
 syncFullscreen()
-stage.append(fsButton)
+stage.append(options)
 
 /* ---------- navegação ---------- */
 
@@ -242,10 +294,6 @@ function ensure(id) {
 }
 
 let finishTransition = null
-
-function pickTransition(from, to) {
-  return to === 'menu' ? 'fade-slow' : 'fade'
-}
 
 // Só mostra uma tela quando todas as imagens dela já estão decodificadas; assim nada "pisca"
 // ou entra aos poucos por cima da tela anterior.
@@ -266,11 +314,12 @@ async function go(target) {
   await ready(screens[id])
   if (token !== navToken) return // outro toque chegou enquanto carregava
   finishTransition?.()
+  showOptions(false)
   if (pages[id]) originPage = id
 
   const previous = screens[current]
   const next = screens[id]
-  const kind = previous ? pickTransition(current, id) : 'none'
+  const kind = id === 'menu' ? 'fade-slow' : 'fade'
   current = id
   syncDock()
 
@@ -282,9 +331,10 @@ async function go(target) {
   }
 
   // A tela que entra fica por cima e a que sai fica opaca por baixo: nunca há duas telas translúcidas.
-  next.classList.add('on', `in-${kind}`)
-  if (previous) {
-    previous.classList.remove('on')
+  next.classList.add('on')
+  previous?.classList.remove('on')
+  if (previous && preferences.motion) {
+    next.classList.add(`in-${kind}`)
     previous.classList.add('leaving', `out-${kind}`)
     const done = () => {
       clearTimeout(timer)
@@ -292,12 +342,12 @@ async function go(target) {
       next.classList.remove(`in-${kind}`)
       finishTransition = null
     }
-    const timer = setTimeout(done, kind === 'fade-slow' ? 750 : kind === 'fade' ? 450 : 650)
+    const timer = setTimeout(done, kind === 'fade-slow' ? 750 : 450)
     finishTransition = done
   }
 
   // Folhas seguintes da faixa: decodifica agora, em segundo plano, para a rolagem não "piscar".
-  next.querySelectorAll('.strip-page:not(:first-child) img.bg').forEach(img => img.decode?.().catch(() => {}))
+  next.querySelectorAll('.strip-page:not(:first-child) .strip-art').forEach(img => img.decode?.().catch(() => {}))
   next.querySelector('.menu-video')?.play().catch(() => {})
   const wrap = next.querySelector('.video-wrap')
   if (wrap) playVideo(wrap)
@@ -371,15 +421,28 @@ fit()
 
 function resetIdle() {
   clearTimeout(idleTimer)
-  idleTimer = setTimeout(() => { if (current !== 'menu') go('menu') }, IDLE_MS)
+  if (preferences.idleReturn) idleTimer = setTimeout(() => { if (current !== 'menu') go('menu') }, IDLE_MS)
 }
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, resetIdle, { passive: true })
+for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, resetIdle, { passive: true })
 resetIdle()
 
 addEventListener('keydown', event => {
-  if (event.key === 'Escape') go('menu')
+  if (event.key === 'Escape') {
+    if (optionsPanel.hidden) go('menu')
+    else {
+      event.preventDefault()
+      showOptions(false, true)
+    }
+    return
+  }
   if (event.key === 'f' || event.key === 'F') {
     toggleFullscreen()
+    return
+  }
+  const pager = screens[current]?.pager
+  if (pager && optionsPanel.hidden && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+    event.preventDefault()
+    pager.step(event.key === 'ArrowRight' ? 1 : -1)
   }
 })
 addEventListener('contextmenu', event => event.preventDefault())
@@ -398,6 +461,10 @@ go('menu')
 
 // Aquece o cache com as imagens grandes das telas seguintes, sem atrapalhar o menu.
 setTimeout(() => {
-  const warm = [...Object.values(pages).flatMap(p => p.sheets?.map(s => s.bg) ?? [p.bg]), ...Object.values(slideDetails).map(d => d.bg), ...Object.values(themes).map(t => t.bg)]
+  const warm = [
+    ...Object.values(pages).flatMap(page => [page.bg, ...(page.sheets ?? []).map(sheet => sheet.art)]),
+    ...Object.values(slideDetails).map(detail => detail.bg),
+    ...Object.values(themes).map(theme => theme.bg),
+  ]
   new Set(warm).forEach(src => { new Image().src = src })
 }, 1500)

@@ -15,9 +15,8 @@ export const themes = {
   aplicacoes: { name: 'Aplicações Modernas da Radiação', label: 'APLICAÇÕES MODERNAS DA RADIAÇÃO', bg: 'deck/bg-azul.webp', icon: 'deck/ico-atomo.webp', tone: 'blue' },
 }
 
-// Cada tema tem folhas de grade: uma imagem de fundo com as miniaturas já desenhadas, mais as áreas de
-// toque ("tiles") na mesma ordem das miniaturas. As folhas de um tema ficam lado a lado numa faixa rolável.
-const sheet = (bg, items) => ({ bg, tiles: grid(colsA, colsA, 175, 580, 297, 297 + 80), items })
+// Cada folha reúne as miniaturas sobre transparência e as áreas de toque correspondentes.
+const sheet = (art, items) => ({ art, tiles: grid(colsA, colsA, 175, 580, 297, 297 + 80), items })
 
 // Legendas das miniaturas (refeitas em HTML, maiores que as do slide).
 export const captions = {
@@ -34,6 +33,7 @@ export const captions = {
 export const pages = {
   cur1: {
     theme: 'curiosidades',
+    bg: 'deck/grade-verde.webp',
     sheets: [
       sheet('deck/curiosidades1.webp', ['trem', 'raio-x-beleza', 'fluoroscopio', 'pintoras', 'carro', 'brinquedos', 'joias', 'radithor', 'dentifricio', 'cosmetico']),
       sheet('deck/curiosidades2.webp', ['parker', 'uralina', 'cadernos', 'simbolo', 'relogios', 'saque', 'oklo', 'atomik', 'experimentos', 'pararaios']),
@@ -41,6 +41,7 @@ export const pages = {
   },
   apl1: {
     theme: 'aplicacoes',
+    bg: 'deck/grade-azul.webp',
     sheets: [
       sheet('deck/aplicacoes1.webp', ['melhoramento', 'diagnostico', 'radioterapia', 'nuclear', 'esterilizacao', 'alimentos', 'pragas', 'aeroporto', 'cargas', 'fumaca']),
       sheet('deck/aplicacoes2.webp', ['energia', 'ambiente', 'industria', 'inspecao', 'gemas', 'qualidade', 'arqueologia', 'petroleo', 'insetos', 'protecao']),
