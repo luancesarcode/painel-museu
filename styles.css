@@ -91,6 +91,25 @@ noscript { color: #fff; }
 .slide-sources ul { position: absolute; bottom: calc(100% + 8px); left: 0; width: 440px; margin: 0; padding: 12px; list-style: none; border: 1px solid #647387; border-radius: 8px; background: #101824; box-shadow: 0 8px 28px #0009; }
 .slide-sources a { display: block; padding: 10px; color: inherit; text-underline-offset: 4px; }
 .slide-sources a:hover, .slide-sources a:focus-visible { color: var(--gold); }
+.source-dialog { width: min(92vw, 680px); max-width: none; max-height: 90vh; padding: 0; overflow: hidden; color: var(--ink); background: #101824; border: 1px solid #647387; border-radius: 14px; color-scheme: dark; }
+.source-dialog.embedded, .source-dialog:has(.source-online[open]) { width: min(94vw, 1060px); }
+.source-dialog[open] { display: flex; flex-direction: column; }
+.source-dialog::backdrop { background: #000b; }
+.source-dialog header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+.source-dialog h2 { flex: 1 1 200px; margin: 0; font-size: clamp(16px, 2vw, 24px); }
+.source-dialog button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #8796ac; border-radius: 8px; color: var(--ink); font-size: 16px; }
+.source-dialog button { background: var(--gold); border-color: var(--gold); color: #231606; font-weight: 700; }
+.source-content { min-height: 0; overflow: auto; padding: 4px 16px 20px; overscroll-behavior: contain; }
+.source-pages img { display: block; width: 100%; height: auto; margin-top: 12px; background: #fff; }
+.source-online { margin-bottom: 14px; }
+.source-online summary { width: fit-content; padding: 8px 0; cursor: pointer; color: var(--gold); }
+.source-dialog iframe { display: block; width: 100%; height: min(65vh, 720px); border: 0; background: #fff; color-scheme: light; }
+.source-dialog [hidden] { display: none; }
+.source-kind { margin: 0 0 8px; color: var(--gold); font-size: 15px; }
+.source-dialog p { margin: 0; line-height: 1.55; white-space: pre-line; }
+.source-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 18px 0 0; }
+.source-qr img { display: block; width: min(220px, 100%); height: auto; aspect-ratio: 1; image-rendering: pixelated; background: #fff; }
+.source-qr figcaption { flex: 1 1 180px; color: #d5e3ef; line-height: 1.45; }
 
 /* Navegação entre páginas da História */
 

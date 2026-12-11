@@ -171,7 +171,7 @@ function buildDetail(id) {
       ${videoBlock(slide.video, slide.box)}
       ${item.sources ? `<details class="slide-sources" style="left: ${slide.box.x}px">
         <summary>Saiba mais</summary>
-        <ul>${item.sources.map(([label, url]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`).join('')}</ul>
+        <ul>${item.sources.map(([label, url], index) => `<li><a href="${esc(url)}" data-source="${index}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`).join('')}</ul>
       </details>` : ''}`
   } else {
     const photos = (item.images ?? [item.image]).filter(photo => photo !== model?.replace)
@@ -433,7 +433,87 @@ function playVideo(wrap) {
   video.play().then(() => wrap.classList.add('playing')).catch(() => wrap.classList.remove('playing'))
 }
 
+const sourceDialog = document.createElement('dialog')
+sourceDialog.className = 'source-dialog'
+sourceDialog.setAttribute('aria-labelledby', 'source-title')
+sourceDialog.innerHTML = `
+  <header>
+    <h2 id="source-title"></h2>
+    <form method="dialog"><button type="submit" autofocus>Fechar</button></form>
+  </header>
+  <div class="source-content">
+    <details class="source-online">
+      <summary>Versão online</summary>
+      <iframe sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
+    </details>
+    <h3 class="source-kind"></h3>
+    <p></p>
+    <figure class="source-qr" hidden>
+      <img alt="">
+      <figcaption>Escaneie com a câmera do celular para ler a fonte.</figcaption>
+    </figure>
+    <div class="source-pages"></div>
+  </div>`
+document.body.append(sourceDialog)
+const sourceFrame = sourceDialog.querySelector('iframe')
+const sourceTitle = sourceDialog.querySelector('h2')
+const sourceContent = sourceDialog.querySelector('.source-content')
+const sourceKind = sourceDialog.querySelector('h3')
+const sourceNote = sourceDialog.querySelector('p')
+const sourceQr = sourceDialog.querySelector('.source-qr')
+const sourceQrImage = sourceQr.querySelector('img')
+const sourcePages = sourceDialog.querySelector('.source-pages')
+const sourceOnline = sourceDialog.querySelector('.source-online')
+let sourceVideo
+
+sourceOnline.addEventListener('toggle', () => {
+  if (!sourceOnline.open || !sourceDialog.open) sourceFrame.removeAttribute('src')
+  else if (!sourceFrame.hasAttribute('src')) sourceFrame.src = sourceOnline.dataset.url
+})
+
+sourceDialog.addEventListener('close', () => {
+  sourceOnline.open = false
+  sourceFrame.removeAttribute('src')
+  sourceQrImage.removeAttribute('src')
+  sourcePages.replaceChildren()
+  sourceVideo?.play().catch(() => {})
+  sourceVideo = null
+})
+
 stage.addEventListener('click', event => {
+  const source = event.target.closest('.slide-sources a')
+  if (source) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const item = byId[screens[current].dataset.item]
+    const [label, url, { note, online, document: localDocument }] = item.sources[source.dataset.source]
+    sourceTitle.textContent = label
+    sourceKind.textContent = localDocument ? 'Documento completo' : 'Resumo da fonte'
+    sourceNote.textContent = note
+    sourceQr.hidden = Boolean(online || localDocument)
+    if (!sourceQr.hidden) {
+      sourceQrImage.alt = `QR code para a fonte ${label}`
+      sourceQrImage.src = `assets/fontes/qr/${item.id}-${source.dataset.source}.png`
+    }
+    sourceOnline.hidden = !online || !navigator.onLine
+    sourceOnline.dataset.url = url
+    sourceFrame.title = label
+    sourceDialog.classList.toggle('embedded', Boolean(localDocument))
+    sourcePages.innerHTML = localDocument ? Array.from({ length: localDocument.pages }, (_, i) => {
+      const page = i + 1
+      return `<img src="assets/fontes/${localDocument.folder}/pagina-${page}.webp" alt="${esc(label)}, página ${page} de ${localDocument.pages}" loading="${i ? 'lazy' : 'eager'}" width="${localDocument.width}" height="${localDocument.height}">`
+    }).join('') : ''
+    const video = screens[current]?.querySelector('.video-wrap video')
+    if (video && !video.paused) {
+      sourceVideo = video
+      video.pause()
+    }
+    sourceDialog.showModal()
+    sourceOnline.open = !sourceOnline.hidden
+    if (sourceOnline.open) sourceFrame.src = url
+    sourceContent.scrollTop = 0
+    return
+  }
   const thumb = event.target.closest('.thumb')
   if (thumb) {
     const gallery = thumb.closest('.gallery')
@@ -508,6 +588,7 @@ new ResizeObserver(fit).observe(document.documentElement)
 fit()
 
 addEventListener('keydown', event => {
+  if (sourceDialog.open) return
   if (event.key === 'Escape') {
     if (optionsPanel.hidden) go('menu')
     else {
