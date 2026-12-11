@@ -21,8 +21,17 @@ const history = timeline.map(event => ({
 const curiosities = [
   ['trem', 'Trem atômico', 'Uma locomotiva da era atômica.', 'O slide apresenta uma concepção artística de trem nuclear. A ideia fazia parte das propostas de aplicar a energia nuclear ao transporte.'],
   ['raio-x-beleza', 'O raio X da beleza', 'A imagem do esqueleto como espetáculo.', 'Enquanto a radiografia ganhava espaço na medicina, a novidade de enxergar através do corpo também atraía atenção em demonstrações públicas.'],
-  ['fluoroscopio', 'Fluoroscópio de calçados', 'Sapatarias usavam raios X para mostrar os pés dentro dos sapatos.', 'Clientes e vendedores podiam observar a posição dos ossos dentro do calçado. O uso repetido preocupava especialistas, principalmente pela exposição de funcionários.', { video: 'pedoscopio', source: ['Fluoroscópio de calçados (ORAU)', 'https://www.orau.org/blog/museum/what-is-a-shoe-fitting-fluoroscope.html'] }],
-  ['pintoras', 'As meninas do rádio', 'Pintoras de mostradores expostas à tinta radioativa.', 'Trabalhadoras que pintavam mostradores luminosos ingeriam traços de tinta ao afinar o pincel com os lábios. Os casos de adoecimento chamaram atenção para a proteção no trabalho.', { video: 'radium-girls', source: orau }],
+  ['fluoroscopio', 'Fluoroscópio de calçados', 'Sapatarias usavam raios X para mostrar os pés dentro dos sapatos.', 'Clientes e vendedores podiam observar a posição dos ossos dentro do calçado. O uso repetido preocupava especialistas, principalmente pela exposição de funcionários.', { video: 'pedoscopio', sources: [
+    ['Museum of Radiation and Radioactivity', 'https://www.orau.org/health-physics-museum/collection/shoe-fitting-fluoroscope/index.html'],
+    ['The Sydney Morning Herald', 'https://www.smh.com.au/national/nsw/from-the-archives-1956-ban-urged-of-x-ray-machines-at-shoe-shops-20210318-p57c1m.html'],
+    ['Click Americana', 'https://clickamericana.com/topics/health-medicine/how-x-ray-shoe-fittings-used-to-really-be-a-thing-years-ago'],
+    ['IEEE Spectrum', 'https://spectrum.ieee.org/when-xrays-were-all-the-rage-a-trip-to-the-shoe-store-was-dangerously-illuminating'],
+  ] }],
+  ['pintoras', 'As meninas do rádio', 'Pintoras de mostradores expostas à tinta radioativa.', 'Trabalhadoras que pintavam mostradores luminosos ingeriam traços de tinta ao afinar o pincel com os lábios. Os casos de adoecimento chamaram atenção para a proteção no trabalho.', { video: 'radium-girls', sources: [
+    ['National Archives (PDF)', 'https://www.archives.gov/files/citizen-archivist/images/08-23-2018-radium-girls.pdf'],
+    ['National Park Service', 'https://www.nps.gov/articles/000/b-reactor-health-physics-exhibit-an-order-for-safety.htm'],
+    ['Encyclopaedia Britannica', 'https://www.britannica.com/story/radium-girls-the-women-who-fought-for-their-lives-in-a-killer-workplace'],
+  ] }],
   ['carro', 'Carro atômico', 'O Ford Nucleon levou a ideia até a maquete.', 'O Ford Nucleon, apresentado em 1958, foi um conceito de carro com propulsão nuclear. A maquete mostra como se imaginava o transporte na era atômica.', { source: ['Ford Nucleon (The Henry Ford)', 'https://www.thehenryford.org/collections/explore/artifact/403679'] }],
   ['brinquedos', 'Brinquedos atômicos', 'Um laboratório de física vendido como brinquedo.', 'O Gilbert U-238 Atomic Energy Lab reunia instrumentos e amostras para demonstrar fenômenos ligados à radioatividade.', { source: orau }],
   ['joias', 'Joias radioativas?', 'O acervo mostra esmaltes e peças antigas.', 'Algumas peças antigas empregavam compostos de urânio em esmaltes. A cor ou o estilo da peça, por si só, é insuficiente para identificar seu conteúdo.', { source: orau }],
@@ -42,7 +51,10 @@ const curiosities = [
 ]
 
 const applications = [
-  ['melhoramento', 'Melhoramento genético de plantas', 'Irradiação para gerar variação e apoiar a seleção agrícola.', 'A mutagênese induzida aumenta a variabilidade genética. Pesquisadores avaliam as plantas resultantes e selecionam características úteis para o cultivo.', { video: 'plantas', source: agricultura }],
+  ['melhoramento', 'Melhoramento genético de plantas', 'Irradiação para gerar variação e apoiar a seleção agrícola.', 'A mutagênese induzida aumenta a variabilidade genética. Pesquisadores avaliam as plantas resultantes e selecionam características úteis para o cultivo.', { video: 'plantas', sources: [
+    ['Frontiers in Plant Science', 'https://doi.org/10.3389/fpls.2023.1149083?utm_source=copilot.com'],
+    ['UNICENTRO – PPG Ciências Florestais', 'https://www3.unicentro.br/ppgf/2024/02/26/inducao-de-mutacoes-por-raios-gama-em-mudas-clonais-e-sementes-de-eucalyptus-spp/'],
+  ] }],
   ['diagnostico', 'Radiografia, tomografia e PET', 'Imagens da estrutura e do funcionamento do corpo.', 'Radiografias e tomografias usam raios X. Já o PET detecta sinais associados a um radiofármaco e pode revelar processos metabólicos.', { source: medicina }],
   ['radioterapia', 'Radioterapia', 'Uso terapêutico da radiação ionizante.', 'No tratamento de tumores, as equipes planejam a distribuição da dose para alcançar a região de interesse e limitar a exposição de tecidos próximos.', { source: medicina }],
   ['nuclear', 'Medicina nuclear', 'Radiofármacos para diagnóstico e terapia.', 'Radiofármacos permitem observar processos do organismo e, em terapias específicas, levar radiação ao tecido-alvo.', { source: medicina }],
@@ -54,7 +66,11 @@ const applications = [
   ['fumaca', 'Detectores de fumaça', 'Um exemplo de aplicação doméstica.', 'Em detectores por ionização, uma pequena fonte radioativa mantém uma corrente elétrica no ar. A entrada de fumaça altera essa corrente e pode disparar o alarme.', { source: orau }],
   ['gemas', 'Colorização de gemas', 'Irradiação para alterar a cor de certas pedras.', 'A radiação pode modificar a forma como o cristal absorve a luz. Os controles aplicáveis dependem dos materiais e do processo empregado.', { source: tecnologia }],
   ['inspecao', 'Inspeção industrial', 'Radiografia de soldas e componentes.', 'Ensaios não destrutivos com raios X ou gama podem revelar descontinuidades internas em peças e soldas.', { source: industria }],
-  ['energia', 'Geração de energia', 'Calor da fissão usado para produzir eletricidade.', 'Em usinas nucleares, o calor liberado pela fissão controlada é usado para produzir vapor. O vapor aciona uma turbina ligada a um gerador.', { video: 'energia' }],
+  ['energia', 'Geração de energia', 'Calor da fissão usado para produzir eletricidade.', 'Em usinas nucleares, o calor liberado pela fissão controlada é usado para produzir vapor. O vapor aciona uma turbina ligada a um gerador.', { video: 'energia', sources: [
+    ['IAEA News', 'https://www.iaea.org/newscenter/news/what-is-nuclear-energy-the-science-of-nuclear-power'],
+    ['IAEA – Tópicos sobre energia', 'https://www.iaea.org/topics/energy'],
+    ['World Nuclear Association', 'https://www.world-nuclear.org/information-library/nuclear-power-reactors'],
+  ] }],
   ['ambiente', 'Monitoramento ambiental', 'Medições em amostras e estações de monitoramento.', 'Equipes podem acompanhar os níveis de radiação e analisar amostras do ambiente ao longo do tempo para identificar variações.'],
   ['industria', 'Radioisótopos na indústria', 'Traçadores ajudam a investigar processos.', 'Radiotraçadores permitem acompanhar o deslocamento de materiais para investigar vazamentos, escoamento e outras etapas de um processo industrial.', { source: tecnologia }],
   ['qualidade', 'Controle de qualidade industrial', 'Medições durante a fabricação.', 'Medidores nucleares podem acompanhar características como nível, densidade ou espessura em linhas de produção.', { source: industria }],

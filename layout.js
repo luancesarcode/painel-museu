@@ -65,8 +65,8 @@ pages.historia = {
 
 // Fichas que têm slide próprio no original: imagem do slide + vídeo vertical por cima.
 export const slideDetails = {
-  fluoroscopio: { bg: 'deck/det-fluoroscopio.webp', video: 'deck/fluoroscopio.mp4', box: { x: 112, y: 182, w: 321, h: 568 } },
-  pintoras: { bg: 'deck/det-radium.webp', video: 'deck/radium.mp4', box: { x: 125, y: 180, w: 351, h: 626 } },
+  fluoroscopio: { bg: 'deck/det-fluoroscopio.webp', sourcePatch: true, video: 'deck/fluoroscopio.mp4', box: { x: 112, y: 182, w: 321, h: 568 } },
+  pintoras: { bg: 'deck/det-radium.webp', sourcePatch: true, video: 'deck/radium.mp4', box: { x: 125, y: 180, w: 351, h: 626 } },
   melhoramento: { bg: 'deck/det-melhoramento.webp', video: 'deck/melhoramento.mp4', box: { x: 118, y: 176, w: 348, h: 580 } },
   energia: { bg: 'deck/det-energia.webp', video: 'deck/energia.mp4', box: { x: 125, y: 177, w: 344, h: 611 } },
 }

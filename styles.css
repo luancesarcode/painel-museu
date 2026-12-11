@@ -86,6 +86,12 @@ noscript { color: #fff; }
 .video-toggle span::after { content: ""; position: absolute; left: 42px; top: 28px; border-left: 40px solid #fff; border-top: 27px solid transparent; border-bottom: 27px solid transparent; }
 .video-wrap.playing .video-toggle span { opacity: 0; }
 
+.slide-sources { position: absolute; top: 826px; color: var(--ink); font-size: 24px; }
+.slide-sources summary { width: fit-content; padding: 10px 18px; border: 1px solid currentColor; border-radius: 8px; background: #101824; cursor: pointer; font-weight: 700; }
+.slide-sources ul { position: absolute; bottom: calc(100% + 8px); left: 0; width: 440px; margin: 0; padding: 12px; list-style: none; border: 1px solid #647387; border-radius: 8px; background: #101824; box-shadow: 0 8px 28px #0009; }
+.slide-sources a { display: block; padding: 10px; color: inherit; text-underline-offset: 4px; }
+.slide-sources a:hover, .slide-sources a:focus-visible { color: var(--gold); }
+
 /* Navegação entre páginas da História */
 
 /* Galeria de fotos nas fichas */
@@ -102,6 +108,11 @@ noscript { color: #fff; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb.on { opacity: 1; border-color: var(--gold); }
 .thumb:active { transform: scale(.94); }
+.model-thumb { background: #292018; color: #fff1d0; font-weight: 800; font-size: 26px; }
+.atomic-view { position: relative; flex: 1; min-height: 0; margin: 0; border: 2px solid #ad8957; border-radius: 28px; overflow: hidden; background: radial-gradient(ellipse, #233648, #0b111b 72%); }
+.atomic-view canvas { display: block; width: 100%; height: 100%; object-fit: contain; touch-action: none; cursor: grab; }
+.atomic-view canvas:active { cursor: grabbing; }
+.atomic-view canvas:focus-visible { outline: 3px solid var(--gold); outline-offset: -5px; }
 .detail.tone-gold .gallery .photo { border-color: rgba(245, 184, 61, .45); }
 
 /* Texto da ficha: o tamanho se ajusta ao comprimento */
@@ -131,7 +142,7 @@ noscript { color: #fff; }
 .copy.scrolls { -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); padding-bottom: 50px; }
 
 /* Barra de navegação única, fixa na base e fora do conteúdo */
-.dock { --dock: #f5b83d; --dock-bg: linear-gradient(#a8631b, #6a3a0c); position: absolute; left: 50%; bottom: calc(10px + var(--panel-inset-y)); z-index: 10; display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 60px; background: rgba(8, 10, 14, .8); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 2px solid var(--dock); box-shadow: 0 10px 30px rgba(0, 0, 0, .55); transform: translateX(-50%); transition: opacity .3s, transform .3s; }
+.dock { --dock: #f5b83d; --dock-bg: linear-gradient(#a8631b, #6a3a0c); position: absolute; left: 50%; bottom: calc(10px + var(--panel-inset-y)); z-index: 10; display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 60px; background: rgba(8, 10, 14, .95); border: 2px solid var(--dock); box-shadow: 0 10px 30px rgba(0, 0, 0, .55); transform: translateX(-50%); transition: opacity .3s, transform .3s; }
 .dock[data-mode="hidden"] { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); }
 .dock[data-tone="green"] { --dock: #86d44f; --dock-bg: linear-gradient(#3f8f1f, #1f5a10); }
 .dock[data-tone="blue"] { --dock: #6c78ff; --dock-bg: linear-gradient(#3e46e6, #1c2593); }
@@ -181,3 +192,15 @@ noscript { color: #fff; }
 #stage[data-zoomed="true"] .scale-hint { display: block; }
 
 #stage[data-motion="false"] * { animation: none; transition: none; }
+
+/* Cobre fragmentos das referências impressas nos fundos originais. */
+.source-patch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask: linear-gradient(transparent, #000 5px, #000 calc(100% - 5px), transparent)
+    122px var(--patch-top) / var(--patch-width) var(--patch-height) no-repeat;
+}
+.source-patch .bg { transform: translateY(24px); }
+[data-item="fluoroscopio"] .source-patch { --patch-top: 947px; --patch-width: 124px; --patch-height: 22px; }
+[data-item="pintoras"] .source-patch { --patch-top: 940px; --patch-width: 360px; --patch-height: 30px; }

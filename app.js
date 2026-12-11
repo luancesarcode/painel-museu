@@ -1,5 +1,6 @@
 import { exhibits } from './acervo.js'
 import { themes, pages, slideDetails, captions } from './layout.js'
+import { atomicModels, mountAtomicModel } from './atom-model.js'
 
 const W = 1920
 const H = 1080
@@ -38,6 +39,11 @@ const pct = (value, total) => `${(value / total) * 100}%`
 
 function box({ x, y, w, h }) {
   return `left:${pct(x, W)};top:${pct(y, H)};width:${pct(w, W)};height:${pct(h, H)}`
+}
+
+function slideImage(src, className) {
+  const hd = src.replace('deck/', 'deck/1080p/')
+  return `<img class="${className}" src="${hd}" srcset="${hd} 1920w, ${src} 3840w" alt="">`
 }
 
 function screen(id, className, html) {
@@ -82,8 +88,8 @@ function buildPage(id) {
   const theme = themes[page.theme]
   const panels = page.strip
     ? page.strip.map((ids, p) => page.tiles.map((rect, i) => tileHtml(rect, byId[ids[i]], p === 0)).join(''))
-    : page.sheets.map(sheet => `<img class="strip-art" src="${sheet.art}" alt="">${sheet.tiles.map((rect, i) => captionTile(rect, sheet.items[i])).join('')}`)
-  const html = `<img class="bg" src="${page.bg}" alt=""><h1 class="sr">${theme.name}</h1>
+    : page.sheets.map(sheet => `${slideImage(sheet.art, 'strip-art')}${sheet.tiles.map((rect, i) => captionTile(rect, sheet.items[i])).join('')}`)
+  const html = `${slideImage(page.bg, 'bg')}<h1 class="sr">${theme.name}</h1>
     <div class="strip"><div class="strip-track">${panels.map(panel => `<div class="strip-page">${panel}</div>`).join('')}</div></div>`
   const el = screen(id, `page tone-${theme.tone}`, html)
   initStrip(el, panels.length)
@@ -108,23 +114,28 @@ function initStrip(el, total) {
   const index = () => Math.min(total - 1, Math.max(0, Math.round(strip.scrollLeft / W)))
   // "target" é a página pedida; cliques rápidos nas setas somam em vez de se perderem no meio da animação.
   let target = 0
+  let displayed = 0
   const goTo = i => {
     target = (i + total) % total
     strip.scrollTo({ left: target * W, behavior: preferences.motion ? 'smooth' : 'auto' })
   }
   el.pager = { total, index, step: delta => goTo(target + delta) }
   strip.addEventListener('scrollend', () => { target = index() })
-  strip.addEventListener('scroll', () => { if (screens[current] === el) syncDock() }, { passive: true })
+  strip.addEventListener('scroll', () => {
+    const page = index()
+    if (page === displayed) return
+    displayed = page
+    if (screens[current] === el) syncDock()
+  }, { passive: true })
   let wheelLock = 0
   strip.addEventListener('wheel', event => {
-    if (preferences.scale > SCALE_DEFAULT && Math.abs(event.deltaY) > Math.abs(event.deltaX)) return
+    if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) || preferences.scale > SCALE_DEFAULT) return
+    if (Math.abs(event.deltaY) < 4) return
     event.preventDefault()
     const now = Date.now()
     if (now < wheelLock) return
-    const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX
-    if (Math.abs(delta) < 4) return
     wheelLock = now + 550
-    goTo(target + Math.sign(delta))
+    goTo(target + Math.sign(event.deltaY))
   }, { passive: false })
 }
 
@@ -150,23 +161,35 @@ function fitText(copy) {
 
 function buildDetail(id) {
   const item = byId[id]
+  const model = atomicModels[id]
   const theme = themes[item.section === 'historia' ? 'historia' : item.section]
   const slide = slideDetails[id]
   let html
   if (slide) {
-    html = `<img class="bg" src="${slide.bg}" alt=""><h1 class="sr">${esc(item.title)}</h1>
-      ${videoBlock(slide.video, slide.box)}`
+    html = `${slideImage(slide.bg, 'bg')}<h1 class="sr">${esc(item.title)}</h1>
+      ${slide.sourcePatch ? `<div class="source-patch" aria-hidden="true">${slideImage(slide.bg, 'bg')}</div>` : ''}
+      ${videoBlock(slide.video, slide.box)}
+      ${item.sources ? `<details class="slide-sources" style="left: ${slide.box.x}px">
+        <summary>Saiba mais</summary>
+        <ul>${item.sources.map(([label, url]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`).join('')}</ul>
+      </details>` : ''}`
   } else {
-    const photos = item.images ?? [item.image]
+    const photos = (item.images ?? [item.image]).filter(photo => photo !== model?.replace)
+    const hasThumbnails = photos.length > 1 || model
     const size = item.description.length > 900 ? 'xs' : item.description.length > 700 ? 's' : item.description.length > 450 ? 'm' : 'l'
     const titleSize = item.title.length > 45 ? 'long' : item.title.length > 28 ? 'mid' : ''
-    html = `<img class="bg" src="${theme.bg}" alt="">
+    html = `${slideImage(theme.bg, 'bg')}
       <div class="head"><img src="${theme.icon}" alt=""><span>${theme.label}</span></div>
       <h1 class="title ${titleSize}">${esc(item.title)}</h1>
       ${item.period ? `<p class="period ${item.hazard ? 'hazard' : ''}">${item.hazard ? '☢ ' : ''}${esc(item.period)}</p>` : ''}
-      <div class="gallery ${photos.length > 1 ? 'multi' : ''}">
+      <div class="gallery ${hasThumbnails ? 'multi' : ''}">
         <figure class="photo ${item.object ? 'object' : ''}" style="--bg:url(assets/${photos[0]}.webp)"><img class="main" src="assets/${photos[0]}.webp" alt=""></figure>
-        ${photos.length > 1 ? `<div class="thumbs">${photos.map((p, i) => `<button type="button" class="thumb ${i ? '' : 'on'}" data-photo="assets/${p}.webp" aria-label="Foto ${i + 1}"><img src="assets/${p}.webp" alt=""></button>`).join('')}</div>` : ''}
+        ${model ? `<figure class="atomic-view" hidden>
+          <canvas width="600" height="600" tabindex="0" aria-label="${model.name} em 3D"></canvas>
+        </figure>` : ''}
+        ${hasThumbnails ? `<div class="thumbs">${photos.map((p, i) => `<button type="button" class="thumb ${i ? '' : 'on'}" data-photo="assets/${p}.webp" aria-label="Foto ${i + 1}" aria-pressed="${!i}"><img src="assets/${p}.webp" alt=""></button>`).join('')}
+          ${model ? '<button type="button" class="thumb model-thumb" aria-pressed="false">Modelo 3D</button>' : ''}
+        </div>` : ''}
       </div>
       <div class="copy size-${size}">${item.summary ? `<p class="lead">${esc(item.summary)}</p>` : ''}${item.description.split('\n').filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</div>
 `
@@ -343,11 +366,14 @@ let finishTransition = null
 
 // Só mostra uma tela quando todas as imagens dela já estão decodificadas; assim nada "pisca"
 // ou entra aos poucos por cima da tela anterior.
-function ready(el) {
-  const imgs = [...el.querySelectorAll('img')].filter(img => !img.closest('.strip-page:not(:first-child)'))
-  const loads = imgs.map(img => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()))
-  const limit = new Promise(resolve => setTimeout(resolve, 3000))
-  return Promise.race([Promise.all(loads), limit])
+async function ready(el) {
+  const page = (el.pager?.index() ?? 0) + 1
+  const imgs = el.querySelectorAll(`img:not(.strip-page img), .strip-page:nth-child(${page}) img`)
+  const loads = Array.from(imgs, img => img.decode?.().catch(() => {}))
+  let timer
+  const limit = new Promise(resolve => { timer = setTimeout(resolve, 3000) })
+  await Promise.race([Promise.all(loads), limit])
+  clearTimeout(timer)
 }
 
 let navToken = 0
@@ -365,12 +391,14 @@ async function go(target) {
 
   const previous = screens[current]
   const next = screens[id]
+  const menuVideo = previous?.querySelector('.menu-video')
   const kind = id === 'menu' ? 'fade-slow' : 'fade'
   current = id
   syncDock()
   viewport.scrollTo({ left: (viewport.scrollWidth - viewport.clientWidth) / 2, top: 0 })
 
   if (previous) {
+    previous.querySelector('.slide-sources')?.removeAttribute('open')
     previous.querySelectorAll('video').forEach(video => {
       if (!video.classList.contains('menu-video')) { video.pause(); video.currentTime = 0 }
     })
@@ -387,14 +415,13 @@ async function go(target) {
       clearTimeout(timer)
       previous.classList.remove('leaving', `out-${kind}`)
       next.classList.remove(`in-${kind}`)
+      menuVideo?.pause()
       finishTransition = null
     }
     const timer = setTimeout(done, kind === 'fade-slow' ? 750 : 450)
     finishTransition = done
-  }
+  } else menuVideo?.pause()
 
-  // Folhas seguintes da faixa: decodifica agora, em segundo plano, para a rolagem não "piscar".
-  next.querySelectorAll('.strip-page:not(:first-child) .strip-art').forEach(img => img.decode?.().catch(() => {}))
   next.querySelector('.menu-video')?.play().catch(() => {})
   const wrap = next.querySelector('.video-wrap')
   if (wrap) playVideo(wrap)
@@ -410,9 +437,23 @@ stage.addEventListener('click', event => {
   const thumb = event.target.closest('.thumb')
   if (thumb) {
     const gallery = thumb.closest('.gallery')
-    gallery.querySelector('.main').src = thumb.dataset.photo
-    gallery.querySelector('.photo').style.setProperty('--bg', `url(${thumb.dataset.photo})`)
-    gallery.querySelectorAll('.thumb').forEach(t => t.classList.toggle('on', t === thumb))
+    const photo = gallery.querySelector('.photo')
+    const viewer = gallery.querySelector('.atomic-view')
+    const showModel = thumb.classList.contains('model-thumb')
+    photo.hidden = showModel
+    if (viewer) viewer.hidden = !showModel
+    if (showModel && !viewer.dataset.mounted) {
+      mountAtomicModel(viewer.querySelector('canvas'), atomicModels[gallery.closest('.detail').dataset.item])
+      viewer.dataset.mounted = 'true'
+    }
+    if (!showModel) {
+      photo.querySelector('.main').src = thumb.dataset.photo
+      photo.style.setProperty('--bg', `url(${thumb.dataset.photo})`)
+    }
+    gallery.querySelectorAll('.thumb').forEach(t => {
+      t.classList.toggle('on', t === thumb)
+      t.setAttribute('aria-pressed', String(t === thumb))
+    })
     return
   }
   const toggle = event.target.closest('.video-toggle')
@@ -499,13 +540,3 @@ addEventListener('touchend', event => {
 
 ensure('menu')
 go('menu')
-
-// Aquece o cache com as imagens grandes das telas seguintes, sem atrapalhar o menu.
-setTimeout(() => {
-  const warm = [
-    ...Object.values(pages).flatMap(page => [page.bg, ...(page.sheets ?? []).map(sheet => sheet.art)]),
-    ...Object.values(slideDetails).map(detail => detail.bg),
-    ...Object.values(themes).map(theme => theme.bg),
-  ]
-  new Set(warm).forEach(src => { new Image().src = src })
-}, 1500)
