@@ -223,3 +223,20 @@ noscript { color: #fff; }
 .source-patch .bg { transform: translateY(24px); }
 [data-item="fluoroscopio"] .source-patch { --patch-top: 947px; --patch-width: 124px; --patch-height: 22px; }
 [data-item="pintoras"] .source-patch { --patch-top: 940px; --patch-width: 360px; --patch-height: 30px; }
+
+.page-heading { position: absolute; top: 42px; left: 350px; right: 350px; margin: 0; text-align: center; color: #ffe6a0; font: 800 42px/1.2 Georgia, serif; letter-spacing: .1em; text-transform: uppercase; }
+.language-options { display: grid; gap: 4px; margin: 14px 0 0; padding: 0; border: 0; }
+.language-options legend { padding: 0 14px 6px; color: #ced8e5; font-size: 18px; font-weight: 700; }
+.language-option { position: relative; display: flex; align-items: center; gap: 16px; min-height: 66px; padding: 7px 14px; border: 2px solid transparent; border-radius: 12px; cursor: pointer; }
+.language-option:hover { background: #243142; }
+.language-option:has(input:checked) { border-color: var(--gold); background: #263243; }
+.language-option:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+.language-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.language-option strong, .language-option small { display: block; }
+.language-option strong { font-size: 22px; }
+.language-option small { color: #ced8e5; font-size: 16px; }
+.language-flag { width: 48px; flex: none; font-size: 34px; }
+.language-check { margin-left: auto; color: var(--gold); font-size: 27px; visibility: hidden; }
+.language-option:has(input:checked) .language-check { visibility: visible; }
+.language-status { margin: 6px 14px; color: #ffd283; font-size: 17px; }
+html:not([lang="pt-BR"]) .detail .head { max-width: 550px; line-height: 1.15; }

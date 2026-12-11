@@ -1,6 +1,7 @@
 import { exhibits } from './acervo.js'
 import { themes, pages, slideDetails, captions } from './layout.js'
 import { atomicModels, mountAtomicModel } from './atom-model.js'
+import { labels, languages } from './locales/ui.js'
 
 const W = 1920
 const H = 1080
@@ -14,16 +15,19 @@ const viewport = stage.querySelector('.stage-viewport')
 const content = stage.querySelector('.stage-content')
 const byId = Object.fromEntries(exhibits.map(item => [item.id, item]))
 const screens = {}
+const savedPages = new Map()
 let current = null
 let originPage = 'cur1'
 
 const preferences = {
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   scale: SCALE_DEFAULT,
+  language: 'pt-BR',
 }
 const preferencesKey = 'painel-museu-preferences'
 try {
   const saved = JSON.parse(localStorage.getItem(preferencesKey))
+  if (Object.hasOwn(languages, saved?.language)) preferences.language = saved.language
   if (typeof saved?.motion === 'boolean') preferences.motion = saved.motion
   const savedScale = saved?.scale
   if (Number.isInteger(savedScale) && savedScale >= SCALE_MIN && savedScale <= SCALE_MAX && savedScale % SCALE_STEP === 0) {
@@ -36,6 +40,12 @@ stage.dataset.motion = preferences.motion
 
 const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const pct = (value, total) => `${(value / total) * 100}%`
+let locale = {}
+const t = (text, values = {}) => {
+  const index = ['en-US', 'es-ES'].indexOf(preferences.language)
+  return (labels[text]?.[index] ?? text).replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match)
+}
+const localizedItem = id => ({ ...byId[id], ...locale.entries?.[id] })
 
 function box({ x, y, w, h }) {
   return `left:${pct(x, W)};top:${pct(y, H)};width:${pct(w, W)};height:${pct(h, H)}`
@@ -74,7 +84,7 @@ function buildMenu() {
       <button type="button" class="menu-row ${row.cls}" data-go="${row.go}" style="--i:${i};--top:${row.top}px;--bar:${row.bar}px;--ico:${row.ico}px">
         <span class="menu-label" style="background-image:url(deck/${row.btn}.webp)">
           <img src="deck/${row.icon}.webp" alt="">
-          <span>${row.text}</span>
+          <span>${t(row.text)}</span>
         </span>
         <span class="menu-preview"><img src="deck/${row.prev}.webp" alt=""></span>
       </button>`).join('')}
@@ -87,17 +97,19 @@ function buildPage(id) {
   const page = pages[id]
   const theme = themes[page.theme]
   const panels = page.strip
-    ? page.strip.map((ids, p) => page.tiles.map((rect, i) => tileHtml(rect, byId[ids[i]], p === 0)).join(''))
+    ? page.strip.map((ids, p) => page.tiles.map((rect, i) => tileHtml(rect, ids[i] && localizedItem(ids[i]), p === 0)).join(''))
     : page.sheets.map(sheet => `${slideImage(sheet.art, 'strip-art')}${sheet.tiles.map((rect, i) => captionTile(rect, sheet.items[i])).join('')}`)
-  const html = `${slideImage(page.bg, 'bg')}<h1 class="sr">${theme.name}</h1>
+  const translated = preferences.language !== 'pt-BR'
+  const html = `${slideImage(translated ? theme.bg : page.bg, 'bg')}<h1 class="${translated ? 'page-heading' : 'sr'}">${t(theme.name)}</h1>
     <div class="strip"><div class="strip-track">${panels.map(panel => `<div class="strip-page">${panel}</div>`).join('')}</div></div>`
   const el = screen(id, `page tone-${theme.tone}`, html)
   initStrip(el, panels.length)
+  el.pager.restore(savedPages.get(id) ?? 0)
 }
 
 // Área de toque sobre a miniatura do slide, com a legenda escrita em HTML (grande e legível).
 function captionTile(rect, id) {
-  const text = captions[id] ?? byId[id].title
+  const text = locale.captions?.[id] ?? (preferences.language === 'pt-BR' ? captions[id] : null) ?? localizedItem(id).title
   return `<button type="button" class="hot cap-tile" style="${box(rect)}" data-go="item:${id}" aria-label="${esc(text)}"><span class="cap">${esc(text)}</span></button>`
 }
 
@@ -119,7 +131,13 @@ function initStrip(el, total) {
     target = (i + total) % total
     strip.scrollTo({ left: target * W, behavior: preferences.motion ? 'smooth' : 'auto' })
   }
-  el.pager = { total, index, step: delta => goTo(target + delta) }
+  el.pager = {
+    total, index, step: delta => goTo(target + delta),
+    restore: page => {
+      target = displayed = page
+      strip.scrollLeft = page * W
+    },
+  }
   strip.addEventListener('scrollend', () => { target = index() })
   strip.addEventListener('scroll', () => {
     const page = index()
@@ -144,7 +162,7 @@ function initStrip(el, total) {
 function videoBlock(src, rect) {
   return `<div class="video-wrap" style="${box(rect)}">
     <video src="${src}" playsinline preload="metadata"></video>
-    <button type="button" class="video-toggle" aria-label="Reproduzir ou pausar o vídeo"><span></span></button>
+    <button type="button" class="video-toggle" aria-label="${t('Reproduzir ou pausar o vídeo')}"><span></span></button>
   </div>`
 }
 
@@ -160,37 +178,38 @@ function fitText(copy) {
 }
 
 function buildDetail(id) {
-  const item = byId[id]
+  const item = localizedItem(id)
   const model = atomicModels[id]
   const theme = themes[item.section === 'historia' ? 'historia' : item.section]
   const slide = slideDetails[id]
+  const sourcesBlock = left => item.sources ? `<details class="slide-sources" style="left: ${left}px">
+    <summary>${t('Saiba mais')}</summary>
+    <ul>${item.sources.map(([label, url], index) => `<li><a href="${esc(url)}" data-source="${index}" target="_blank" rel="noopener noreferrer">${esc(t(label))}</a></li>`).join('')}</ul>
+  </details>` : ''
   let html
-  if (slide) {
+  if (slide && preferences.language === 'pt-BR') {
     html = `${slideImage(slide.bg, 'bg')}<h1 class="sr">${esc(item.title)}</h1>
       ${slide.sourcePatch ? `<div class="source-patch" aria-hidden="true">${slideImage(slide.bg, 'bg')}</div>` : ''}
       ${videoBlock(slide.video, slide.box)}
-      ${item.sources ? `<details class="slide-sources" style="left: ${slide.box.x}px">
-        <summary>Saiba mais</summary>
-        <ul>${item.sources.map(([label, url], index) => `<li><a href="${esc(url)}" data-source="${index}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`).join('')}</ul>
-      </details>` : ''}`
+      ${sourcesBlock(slide.box.x)}`
   } else {
     const photos = (item.images ?? [item.image]).filter(photo => photo !== model?.replace)
     const hasThumbnails = photos.length > 1 || model
     const size = item.description.length > 900 ? 'xs' : item.description.length > 700 ? 's' : item.description.length > 450 ? 'm' : 'l'
     const titleSize = item.title.length > 45 ? 'long' : item.title.length > 28 ? 'mid' : ''
     html = `${slideImage(theme.bg, 'bg')}
-      <div class="head"><img src="${theme.icon}" alt=""><span>${theme.label}</span></div>
+      <div class="head"><img src="${theme.icon}" alt=""><span>${t(theme.name).toLocaleUpperCase(preferences.language)}</span></div>
       <h1 class="title ${titleSize}">${esc(item.title)}</h1>
       ${item.period ? `<p class="period ${item.hazard ? 'hazard' : ''}">${item.hazard ? '☢ ' : ''}${esc(item.period)}</p>` : ''}
-      <div class="gallery ${hasThumbnails ? 'multi' : ''}">
+      ${slide ? `${videoBlock(slide.video, { x: 250, y: 195, w: 344, h: 611 })}${sourcesBlock(250)}` : `<div class="gallery ${hasThumbnails ? 'multi' : ''}">
         <figure class="photo ${item.object ? 'object' : ''}" style="--bg:url(assets/${photos[0]}.webp)"><img class="main" src="assets/${photos[0]}.webp" alt=""></figure>
         ${model ? `<figure class="atomic-view" hidden>
-          <canvas width="600" height="600" tabindex="0" aria-label="${model.name} em 3D"></canvas>
+          <canvas width="600" height="600" tabindex="0" aria-label="${esc(t('{name} em 3D', { name: t(model.name) }))}"></canvas>
         </figure>` : ''}
-        ${hasThumbnails ? `<div class="thumbs">${photos.map((p, i) => `<button type="button" class="thumb ${i ? '' : 'on'}" data-photo="assets/${p}.webp" aria-label="Foto ${i + 1}" aria-pressed="${!i}"><img src="assets/${p}.webp" alt=""></button>`).join('')}
-          ${model ? '<button type="button" class="thumb model-thumb" aria-pressed="false">Modelo 3D</button>' : ''}
+        ${hasThumbnails ? `<div class="thumbs">${photos.map((p, i) => `<button type="button" class="thumb ${i ? '' : 'on'}" data-photo="assets/${p}.webp" aria-label="${t('Foto')} ${i + 1}" aria-pressed="${!i}"><img src="assets/${p}.webp" alt=""></button>`).join('')}
+          ${model ? `<button type="button" class="thumb model-thumb" aria-pressed="false">${t('Modelo 3D')}</button>` : ''}
         </div>` : ''}
-      </div>
+      </div>`}
       <div class="copy size-${size}">${item.summary ? `<p class="lead">${esc(item.summary)}</p>` : ''}${item.description.split('\n').filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</div>
 `
   }
@@ -212,13 +231,13 @@ dock.className = 'dock'
 dock.dataset.mode = 'hidden'
 dock.setAttribute('aria-label', 'Navegação')
 dock.innerHTML = `
-  <button type="button" class="dock-btn" data-show="item" data-go="back">${icon.back}<span>Voltar</span></button>
+  <button type="button" class="dock-btn" data-show="item" data-go="back">${icon.back}<span data-message="Voltar">Voltar</span></button>
   <div class="dock-pager" data-show="page">
-    <button type="button" class="dock-round" data-pager="-1" aria-label="Página anterior">${icon.back}</button>
+    <button type="button" class="dock-round" data-pager="-1" data-label="Página anterior" aria-label="Página anterior">${icon.back}</button>
     <span class="dock-count" aria-live="polite">1 / 1</span>
-    <button type="button" class="dock-round" data-pager="1" aria-label="Próxima página">${icon.next}</button>
+    <button type="button" class="dock-round" data-pager="1" data-label="Próxima página" aria-label="Próxima página">${icon.next}</button>
   </div>
-  <button type="button" class="dock-btn" data-show="page" data-go="menu">${icon.home}<span>Voltar ao Menu</span></button>`
+  <button type="button" class="dock-btn" data-show="page" data-go="menu">${icon.home}<span data-message="Voltar ao Menu">Voltar ao Menu</span></button>`
 stage.append(dock)
 
 function syncDock() {
@@ -244,25 +263,36 @@ const fsElement = () => document.fullscreenElement ?? document.webkitFullscreenE
 const options = document.createElement('div')
 options.className = 'options'
 options.innerHTML = `
-  <button type="button" class="options-trigger" aria-label="Opções do painel" aria-expanded="false" aria-controls="panel-options" title="Opções do painel">
+  <button type="button" class="options-trigger" data-label="Opções do painel" aria-label="Opções do painel" aria-expanded="false" aria-controls="panel-options" title="Opções do painel">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
   </button>
   <section id="panel-options" class="options-panel" aria-labelledby="options-title" hidden>
-    <h2 id="options-title">Opções do painel</h2>
+    <h2 id="options-title" data-message="Opções do painel">Opções do painel</h2>
     <button type="button" class="option-row option-fullscreen"></button>
     <label class="option-row">
-      <span>Animações de navegação</span>
+      <span data-message="Animações de navegação">Animações de navegação</span>
       <input class="option-switch" type="checkbox" role="switch">
     </label>
     <div class="option-row option-scale" role="group" aria-labelledby="scale-label">
-      <span id="scale-label">Escala do painel</span>
+      <span id="scale-label" data-message="Escala do painel">Escala do painel</span>
       <div class="scale-controls">
-        <button type="button" class="scale-step" data-scale-step="-1" aria-label="Diminuir escala">−</button>
+        <button type="button" class="scale-step" data-scale-step="-1" data-label="Diminuir escala" aria-label="Diminuir escala">−</button>
         <button type="button" class="scale-reset" title="Restaurar para ${SCALE_DEFAULT}%"></button>
-        <button type="button" class="scale-step" data-scale-step="1" aria-label="Aumentar escala">+</button>
+        <button type="button" class="scale-step" data-scale-step="1" data-label="Aumentar escala" aria-label="Aumentar escala">+</button>
       </div>
     </div>
-    <p class="scale-hint">Role ou arraste pelas bordas para ver toda a tela.</p>
+    <fieldset class="language-options">
+      <legend data-message="Idioma">Idioma</legend>
+      ${Object.entries(languages).map(([code, { name, country, flag }]) => `
+        <label class="language-option" lang="${code}">
+          <input type="radio" name="panel-language" value="${code}">
+          <span class="language-flag" aria-hidden="true">${flag}</span>
+          <span><strong>${name}</strong><small>${country} · ${code}</small></span>
+          <span class="language-check" aria-hidden="true">✓</span>
+        </label>`).join('')}
+      <p class="language-status" role="status" hidden></p>
+    </fieldset>
+    <p class="scale-hint" data-message="Role ou arraste pelas bordas para ver toda a tela.">Role ou arraste pelas bordas para ver toda a tela.</p>
   </section>`
 const optionsTrigger = options.querySelector('.options-trigger')
 const optionsPanel = options.querySelector('.options-panel')
@@ -299,7 +329,8 @@ function setScale(value) {
   scaleDown.disabled = scale === SCALE_MIN
   scaleUp.disabled = scale === SCALE_MAX
   scaleReset.textContent = `${scale}%`
-  scaleReset.setAttribute('aria-label', `Escala em ${scale}%. Restaurar para ${SCALE_DEFAULT}%`)
+  scaleReset.setAttribute('aria-label', t('Escala em {value}%. Restaurar para {default}%', { value: scale, default: SCALE_DEFAULT }))
+  scaleReset.title = t('Restaurar para {value}%', { value: SCALE_DEFAULT })
 }
 
 function changeScale(scale) {
@@ -316,7 +347,7 @@ function showOptions(open, restoreFocus = false) {
 
 function syncFullscreen() {
   const on = Boolean(fsElement())
-  fsButton.innerHTML = `${on ? fsIcon.compress : fsIcon.expand}<span>${on ? 'Sair da tela cheia' : 'Tela cheia'}</span>`
+  fsButton.innerHTML = `${on ? fsIcon.compress : fsIcon.expand}<span>${t(on ? 'Sair da tela cheia' : 'Tela cheia')}</span>`
 }
 function toggleFullscreen() {
   const request = fsElement()
@@ -439,18 +470,18 @@ sourceDialog.setAttribute('aria-labelledby', 'source-title')
 sourceDialog.innerHTML = `
   <header>
     <h2 id="source-title"></h2>
-    <form method="dialog"><button type="submit" autofocus>Fechar</button></form>
+    <form method="dialog"><button type="submit" autofocus data-message="Fechar">Fechar</button></form>
   </header>
   <div class="source-content">
     <details class="source-online">
-      <summary>Versão online</summary>
+      <summary data-message="Versão online">Versão online</summary>
       <iframe sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
     </details>
     <h3 class="source-kind"></h3>
     <p></p>
     <figure class="source-qr" hidden>
       <img alt="">
-      <figcaption>Escaneie com a câmera do celular para ler a fonte.</figcaption>
+      <figcaption data-message="Escaneie com a câmera do celular para ler a fonte.">Escaneie com a câmera do celular para ler a fonte.</figcaption>
     </figure>
     <div class="source-pages"></div>
   </div>`
@@ -486,13 +517,15 @@ stage.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     const item = byId[screens[current].dataset.item]
-    const [label, url, { note, online, document: localDocument }] = item.sources[source.dataset.source]
+    const sourceIndex = Number(source.dataset.source)
+    const [originalLabel, url, { note, online, document: localDocument }] = item.sources[sourceIndex]
+    const label = t(originalLabel)
     sourceTitle.textContent = label
-    sourceKind.textContent = localDocument ? 'Documento completo' : 'Resumo da fonte'
-    sourceNote.textContent = note
+    sourceKind.textContent = t(localDocument ? 'Documento completo' : 'Resumo da fonte')
+    sourceNote.textContent = locale.entries?.[item.id]?.notes?.[sourceIndex] ?? note
     sourceQr.hidden = Boolean(online || localDocument)
     if (!sourceQr.hidden) {
-      sourceQrImage.alt = `QR code para a fonte ${label}`
+      sourceQrImage.alt = t('QR code para a fonte {name}', { name: label })
       sourceQrImage.src = `assets/fontes/qr/${item.id}-${source.dataset.source}.png`
     }
     sourceOnline.hidden = !online || !navigator.onLine
@@ -501,7 +534,7 @@ stage.addEventListener('click', event => {
     sourceDialog.classList.toggle('embedded', Boolean(localDocument))
     sourcePages.innerHTML = localDocument ? Array.from({ length: localDocument.pages }, (_, i) => {
       const page = i + 1
-      return `<img src="assets/fontes/${localDocument.folder}/pagina-${page}.webp" alt="${esc(label)}, página ${page} de ${localDocument.pages}" loading="${i ? 'lazy' : 'eager'}" width="${localDocument.width}" height="${localDocument.height}">`
+      return `<img src="assets/fontes/${localDocument.folder}/pagina-${page}.webp" alt="${esc(t('{name}, página {page} de {total}', { name: label, page, total: localDocument.pages }))}" loading="${i ? 'lazy' : 'eager'}" width="${localDocument.width}" height="${localDocument.height}">`
     }).join('') : ''
     const video = screens[current]?.querySelector('.video-wrap video')
     if (video && !video.paused) {
@@ -619,5 +652,67 @@ addEventListener('touchend', event => {
   lastTouch = now
 }, { passive: false })
 
-ensure('menu')
-go('menu')
+function syncLanguage() {
+  root.lang = preferences.language
+  document.title = `${t('História da Radiação')} · Painel Museu`
+  viewport.setAttribute('aria-label', t('Área de exibição'))
+  dock.setAttribute('aria-label', t('Navegação'))
+  optionsTrigger.title = t('Opções do painel')
+  for (const container of [dock, options, sourceDialog]) {
+    container.querySelectorAll('[data-message]').forEach(el => { el.textContent = t(el.dataset.message) })
+    container.querySelectorAll('[data-label]').forEach(el => el.setAttribute('aria-label', t(el.dataset.label)))
+  }
+  options.querySelector(`[name="panel-language"][value="${preferences.language}"]`).checked = true
+  setScale(preferences.scale)
+  syncFullscreen()
+}
+
+const languageOptions = options.querySelector('.language-options')
+const languageStatus = options.querySelector('.language-status')
+let languageRequest = 0
+
+async function changeLanguage(language) {
+  const token = ++languageRequest
+  languageStatus.hidden = true
+  if (language === preferences.language && current) return
+  let translation
+  try {
+    translation = await languages[language].load?.()
+  } catch {
+    if (token !== languageRequest) return
+    languageStatus.textContent = t('Não foi possível carregar o idioma.')
+    languageStatus.hidden = false
+    if (current) {
+      syncLanguage()
+      return
+    }
+    language = 'pt-BR'
+  }
+  if (token !== languageRequest) return
+  locale = translation?.default ?? {}
+  preferences.language = language
+  savePreferences()
+  syncLanguage()
+
+  if (!current) {
+    go('menu')
+    return
+  }
+
+  const target = current
+  finishTransition?.()
+  for (const [id, el] of Object.entries(screens)) {
+    if (el.pager) savedPages.set(id, el.pager.index())
+    el.querySelector('video')?.pause()
+    el.remove()
+    delete screens[id]
+  }
+  current = null
+  await go(target)
+  if (token === languageRequest) optionsTrigger.focus()
+}
+
+languageOptions.addEventListener('change', event => {
+  changeLanguage(event.target.value)
+})
+changeLanguage(preferences.language)
